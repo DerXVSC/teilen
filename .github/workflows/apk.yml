@@ -2,7 +2,7 @@ name: Android-APK bauen
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
     paths: ['android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
