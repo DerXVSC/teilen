@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -226,6 +226,13 @@ async function initFirebase() {
     const root = fs.collection('teilen').doc(FB.house);
     db = { collection: (c) => root.collection(c) };
     subscribeAll();
+    const mig = LS.get('migrate', null);
+    if (mig) {
+      // Rechnungen, die vor dem Beitreten auf diesem Gerät angelegt wurden, in die gemeinsame Gruppe übernehmen
+      try { localStorage.removeItem('teilen.migrate'); } catch (e) {}
+      for (const c of ['bills', 'payments']) for (const id in (mig[c] || {})) { const o = Object.assign({}, mig[c][id]); delete o._local; put(c, id, o).catch(() => {}); }
+      joined = true;
+    }
     if (joined) toast('Verbunden – ihr teilt jetzt dieselben Rechnungen');
   } catch (e) { console.error(e); setSync(navigator.onLine ? 'off' : 'slow'); if (navigator.onLine) toast('Sync nicht erreichbar – Daten bleiben auf dem Gerät.'); }
 }
@@ -458,6 +465,8 @@ function fbHelp() {
     h += '<p class="muted" style="font-size:14px">Einmalig: Firebase-Konfiguration einfügen (aus der Firebase-Konsole, Projekteinstellungen → Deine Apps). Danach Einladungslink an Juliette schicken.</p><textarea class="in" id="fbCfg" placeholder="const firebaseConfig = { apiKey: ... }"></textarea><div class="btns"><button class="btn" data-act="fbsave">Verbinden</button></div>';
   } else {
     h += '<div class="btns" style="flex-wrap:wrap"><button class="btn" data-act="invite">' + ic('copy') + 'Einladungslink kopieren</button></div><p class="it-s">Diesen Link an Juliette schicken. Wer ihn öffnet, sieht und bearbeitet eure gemeinsamen Rechnungen – also nur an Juliette geben.</p>' +
+      '<button class="set" data-act="joinpaste"><span>Einladungslink einfügen</span><span class="v">›</span></button>' +
+      '<p class="it-s">Gruppen-Code: <b>' + esc(String(FB.house || '').slice(0, 6).toUpperCase()) + '</b> · muss bei euch beiden gleich sein.</p>' +
       '<button class="set" data-act="fbreset"><span>Verbindung auf diesem Gerät trennen</span><span class="v">›</span></button>';
   }
   h += '<p class="it-s">Installieren: iPhone (Safari) → Teilen → „Zum Home-Bildschirm“. Android (Chrome) → ⋮ → „App installieren“.</p>';
@@ -1199,6 +1208,16 @@ document.addEventListener('click', async (e) => {
     case 'invite': copyText(inviteLink(), 'Einladungslink kopiert – jetzt an Juliette schicken'); break;
     case 'checkupdate': checkUpdate(true); break;
     case 'doupdate': doUpdate(); break;
+    case 'joinpaste': openSheet(sheetHead('Einladung annehmen') + '<div class="sh-b"><p class="muted" style="margin-top:0">Füge hier den Einladungslink ein, den du bekommen hast. Danach siehst du dieselben Rechnungen.</p><textarea class="in" id="joinIn" rows="4" placeholder="https://derxvsc.github.io/teilen/?join=…"></textarea><div class="btns"><button class="btn" data-act="joindo">Beitreten</button></div></div>', { name: 'join' }); break;
+    case 'joindo': {
+      const v = (($('#joinIn') || {}).value || '').trim();
+      const m = v.match(/[?&]join=([^&\s]+)/); let j = null;
+      try { j = b64d(m ? decodeURIComponent(m[1]) : v); } catch (e) {}
+      if (!j || !j.c || !j.c.apiKey || !j.h) { toast('Das ist kein gültiger Einladungslink.'); break; }
+      if (j.h === FB.house) { toast('Du bist schon in dieser Gruppe.'); closeSheet(); break; }
+      LS.set('migrate', { bills: S.bills, payments: S.payments }); LS.set('fbcfg', j.c); LS.set('house', j.h); LS.set('data', { bills: {}, payments: {}, people: {} });
+      location.replace(location.pathname); break;
+    }
     case 'fbreset': try { localStorage.removeItem('teilen.fbcfg'); localStorage.removeItem('teilen.house'); } catch (e) {} location.reload(); break;
     case 'copysum': copyText(summaryText(), 'Übersicht kopiert'); break;
     case 'backup': { const ok = await saveFile('teilen-backup-' + today() + '.json', backupJSON(), 'application/json'); if (!ok) copyText(backupJSON(), 'Backup in die Zwischenablage kopiert'); break; }
