@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -770,7 +770,7 @@ async function scanFile(file) {
     draft.items = items;
     draft.category = guessCat(r.store + ' ' + items.map((i) => i.name).join(' '));
     if (r.totalFound) { draft.scanTotal = r.total; }
-    draft.mode = 'equal';
+    draft.mode = items.length ? 'items' : 'equal';
     if (!items.length && r.total) { draft.total = r.total; }
     draft.ocrText = data.text.slice(0, 4000);
     openEditor(draft, true, { scanned: true, found: items.length, totalFound: r.totalFound });
@@ -815,7 +815,7 @@ function renderEditor() {
   const total = edTotal();
   let h = '';
   if (Dinfo && Dinfo.scanned) {
-    h += '<div class="banner">' + (Dinfo.found ? '<b>' + Dinfo.found + ' Positionen erkannt.</b> Bitte kurz prüfen.' + (D.items.some((i) => i.fixed) ? ' Gelb markierte Preise wurden automatisch korrigiert.' : '') : '<b>Keine Positionen erkannt.</b> Gib den Betrag ein oder füge Positionen hinzu.') + '</div>';
+    h += '<div class="banner">' + (Dinfo.found ? '<b>' + Dinfo.found + ' Positionen erkannt.</b> Hake unter jeder Position an, wer sie zahlt.' + (D.items.some((i) => i.fixed) ? ' Gelb markierte Preise wurden automatisch korrigiert.' : '') : '<b>Keine Positionen erkannt.</b> Gib den Betrag ein oder füge Positionen hinzu.') + '</div>';
   }
   h += '<div class="amt"><input id="edTotal" inputmode="decimal" placeholder="0,00" aria-label="Gesamtbetrag" value="' + esc(moneyIn(total)) + '"' + (hasItems && !D.totalManual ? ' readonly' : '') + '><span>€</span></div>';
   if (hasItems) {
@@ -838,6 +838,10 @@ function renderEditor() {
   if (D.mode === 'items' && !hasItems) h += '<p class="muted" style="font-size:14px">Füge unten Positionen hinzu und tippe bei jeder auf die Personen, die sie teilen.</p>';
   // Positionen
   h += '<div class="sec-h" style="margin-top:22px"><h2 style="font-size:17px">Positionen' + (hasItems ? ' · ' + D.items.length : '') + '</h2><button data-act="additem">+ Position</button></div>';
+  if (D.mode === 'items' && hasItems) {
+    h += '<div class="mini" id="edMini">' + miniHTML() + '</div>';
+    h += '<div class="bulk"><span class="muted">Alle:</span>' + D.participants.map((pid) => '<button class="pill" style="--pc:' + esc(person(pid).color) + '" data-act="allto" data-pid="' + esc(pid) + '">' + esc(pname(pid)) + '</button>').join('') + '<button class="pill both" style="--pg:' + whoGrad(D.participants) + '" data-act="allto" data-pid="">Teilen</button></div>';
+  }
   h += '<div id="items">' + D.items.map((it, i) => itemRow(it, i)).join('') + '</div>';
   if (hasItems) h += '<button class="btn ghost" data-act="additem" style="width:100%;margin-top:10px">+ Position hinzufügen</button>';
   // Ergebnis
@@ -848,14 +852,29 @@ function renderEditor() {
   sizeAmt($('#edTotal'));
 }
 function sizeAmt(f) { if (f) f.style.width = Math.max(3.2, (f.value || f.placeholder).length * 0.92 + 0.4) + 'ch'; }
+function whoGrad(ids, dir) {
+  const cs = ids.map((id) => person(id).color);
+  if (cs.length === 1) return cs[0];
+  const step = 100 / cs.length;
+  return 'linear-gradient(' + (dir || '90deg') + ',' + cs.map((c, k) => c + ' ' + (k * step) + '%,' + c + ' ' + ((k + 1) * step) + '%').join(',') + ')';
+}
+function miniHTML() {
+  const s = L.billShares(D);
+  const paid = (id) => D.payer === id;
+  return D.participants.map((id) => '<button class="mini-p' + (paid(id) ? ' paid' : '') + '" style="--pc:' + esc(person(id).color) + '" data-payer="' + esc(id) + '"><span>' + esc(pname(id)) + (paid(id) ? ' · <i>hat bezahlt</i>' : '') + '</span><b>' + fmt(s.shares[id] || 0) + '</b><small>' + (paid(id) ? 'eigener Anteil' : 'zahlt ' + esc(pname(D.payer)) + ' zurück') + '</small></button>').join('');
+}
 function itemRow(it, i) {
   const showWho = D.mode === 'items';
   const who = it.who && it.who.length ? it.who : D.participants;
-  return '<div class="pos-row' + (it.fixed ? ' fix' : '') + '" data-i="' + i + '">' +
+  const all = who.length === D.participants.length;
+  const cyc = false;
+  const pillTxt = all ? (D.participants.length === 2 ? 'Beide' : 'Alle') : who.map(pname).join(' + ');
+  return '<div class="pos-row' + (it.fixed ? ' fix' : '') + (showWho ? ' as' : '') + '" data-i="' + i + '"' + '' + '>' +
+    (cyc ? '<button class="pill cyc' + (all ? ' both' : '') + '" data-cycle="' + i + '" style="--pc:' + esc(person(who[0]).color) + ';--pg:' + whoGrad(who) + '">' + esc(pillTxt) + '</button>' : '') +
     '<input class="in" id="in_' + esc(it.id) + '" data-iname="' + i + '" value="' + esc(it.name) + '" placeholder="Artikel" aria-label="Artikel">' +
     '<input class="in pr" id="ip_' + esc(it.id) + '" data-iprice="' + i + '" inputmode="decimal" value="' + esc(moneyIn(it.price)) + '" placeholder="0,00" aria-label="Preis">' +
     '<button class="x" data-delitem="' + i + '" aria-label="Position löschen">' + ic('x') + '</button>' +
-    (showWho ? '<div class="who">' + D.participants.map((pid) => '<button class="chip' + (who.includes(pid) ? ' on' : '') + '" data-who="' + i + '" data-pid="' + esc(pid) + '">' + av(pid) + esc(pname(pid)) + '</button>').join('') + (it.qty > 1 ? '<span class="muted" style="font-size:13px">' + it.qty + ' Stk.</span>' : '') + (it.note ? '<span class="muted" style="font-size:13px">' + esc(it.note) + '</span>' : '') + '</div>'
+    (showWho && !cyc ? '<div class="who">' + D.participants.map((pid) => '<button class="tg' + (who.includes(pid) ? ' on' : '') + '" style="--pc:' + esc(person(pid).color) + '" data-who="' + i + '" data-pid="' + esc(pid) + '">' + (who.includes(pid) ? ic('check') : '') + esc(pname(pid)) + '</button>').join('') + (it.qty > 1 ? '<span class="muted" style="font-size:13px">' + it.qty + ' Stk.</span>' : '') + (it.note ? '<span class="muted" style="font-size:13px">' + esc(it.note) + '</span>' : '') + '</div>'
       : ((it.qty > 1 || it.note) ? '<div class="who muted" style="font-size:13px">' + (it.qty > 1 ? it.qty + ' Stk.' : '') + (it.note ? ' ' + esc(it.note) : '') + '</div>' : '')) +
     '</div>';
 }
@@ -872,7 +891,7 @@ function sharesHTML() {
   if (!D.participants.includes(D.payer)) h += '<p class="it-s">' + esc(pname(D.payer)) + ' hat bezahlt, ist aber nicht beteiligt.</p>';
   return h;
 }
-function refreshSum() { const e = $('#edSum'); if (e) e.innerHTML = sharesHTML(); const t = $('#edTotal'); if (t && D && D.items.length && !D.totalManual && document.activeElement !== t) { t.value = moneyIn(edTotal()); sizeAmt(t); } }
+function refreshSum() { const e = $('#edSum'); if (e) e.innerHTML = sharesHTML(); const mi = $('#edMini'); if (mi) mi.innerHTML = miniHTML(); const t = $('#edTotal'); if (t && D && D.items.length && !D.totalManual && document.activeElement !== t) { t.value = moneyIn(edTotal()); sizeAmt(t); } }
 function refreshLiveSheet() { refreshSum(); }
 
 async function saveBill() {
@@ -1179,10 +1198,20 @@ document.addEventListener('click', async (e) => {
       it.who = w.length === D.participants.length ? [] : w;
       const row = t.closest('.pos-row'); row.outerHTML = itemRow(it, +d.who); refreshSum(); return;
     }
+    if (d.cycle != null) {
+      readItemFields();
+      const it = D.items[+d.cycle];
+      const states = [[]].concat(D.participants.map((pid) => [pid]));
+      const cur = JSON.stringify(it.who && it.who.length < D.participants.length ? it.who : []);
+      const k = states.findIndex((x) => JSON.stringify(x) === cur);
+      it.who = states[(k + 1) % states.length];
+      const row = t.closest('.pos-row'); row.outerHTML = itemRow(it, +d.cycle); refreshSum(); return;
+    }
     if (d.delitem != null) { readItemFields(); D.items.splice(+d.delitem, 1); syncEd(); return; }
   }
   switch (d.act) {
     case 'close': closeSheet(); break;
+    case 'allto': if (D) { readItemFields(); D.items.forEach((it) => { it.who = d.pid ? [d.pid] : []; }); syncEd(); } break;
     case 'add': closeAll(); addMenu(); break;
     case 'scan': $('#fileCam').value = ''; $('#fileCam').click(); break;
     case 'gallery': $('#fileGal').value = ''; $('#fileGal').click(); break;
