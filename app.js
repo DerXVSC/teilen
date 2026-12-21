@@ -815,7 +815,7 @@ function renderEditor() {
   const total = edTotal();
   let h = '';
   if (Dinfo && Dinfo.scanned) {
-    h += '<div class="banner">' + (Dinfo.found ? '<b>' + Dinfo.found + ' Positionen erkannt.</b> Tippe bei jeder Position auf den farbigen Knopf, um sie zuzuteilen.' + (D.items.some((i) => i.fixed) ? ' Gelb markierte Preise wurden automatisch korrigiert.' : '') : '<b>Keine Positionen erkannt.</b> Gib den Betrag ein oder füge Positionen hinzu.') + '</div>';
+    h += '<div class="banner">' + (Dinfo.found ? '<b>' + Dinfo.found + ' Positionen erkannt.</b> Hake unter jeder Position an, wer sie zahlt.' + (D.items.some((i) => i.fixed) ? ' Gelb markierte Preise wurden automatisch korrigiert.' : '') : '<b>Keine Positionen erkannt.</b> Gib den Betrag ein oder füge Positionen hinzu.') + '</div>';
   }
   h += '<div class="amt"><input id="edTotal" inputmode="decimal" placeholder="0,00" aria-label="Gesamtbetrag" value="' + esc(moneyIn(total)) + '"' + (hasItems && !D.totalManual ? ' readonly' : '') + '><span>€</span></div>';
   if (hasItems) {
@@ -866,14 +866,14 @@ function itemRow(it, i) {
   const showWho = D.mode === 'items';
   const who = it.who && it.who.length ? it.who : D.participants;
   const all = who.length === D.participants.length;
-  const cyc = showWho && D.participants.length <= 3;
+  const cyc = false;
   const pillTxt = all ? (D.participants.length === 2 ? 'Beide' : 'Alle') : who.map(pname).join(' + ');
   return '<div class="pos-row' + (it.fixed ? ' fix' : '') + (showWho ? ' as' : '') + '" data-i="' + i + '"' + (showWho ? ' style="--pgv:' + whoGrad(who, '180deg') + '"' : '') + '>' +
     (cyc ? '<button class="pill cyc' + (all ? ' both' : '') + '" data-cycle="' + i + '" style="--pc:' + esc(person(who[0]).color) + ';--pg:' + whoGrad(who) + '">' + esc(pillTxt) + '</button>' : '') +
     '<input class="in" id="in_' + esc(it.id) + '" data-iname="' + i + '" value="' + esc(it.name) + '" placeholder="Artikel" aria-label="Artikel">' +
     '<input class="in pr" id="ip_' + esc(it.id) + '" data-iprice="' + i + '" inputmode="decimal" value="' + esc(moneyIn(it.price)) + '" placeholder="0,00" aria-label="Preis">' +
     '<button class="x" data-delitem="' + i + '" aria-label="Position löschen">' + ic('x') + '</button>' +
-    (showWho && !cyc ? '<div class="who">' + D.participants.map((pid) => '<button class="chip' + (who.includes(pid) ? ' on' : '') + '" data-who="' + i + '" data-pid="' + esc(pid) + '">' + av(pid) + esc(pname(pid)) + '</button>').join('') + (it.qty > 1 ? '<span class="muted" style="font-size:13px">' + it.qty + ' Stk.</span>' : '') + (it.note ? '<span class="muted" style="font-size:13px">' + esc(it.note) + '</span>' : '') + '</div>'
+    (showWho && !cyc ? '<div class="who">' + D.participants.map((pid) => '<button class="tg' + (who.includes(pid) ? ' on' : '') + '" style="--pc:' + esc(person(pid).color) + '" data-who="' + i + '" data-pid="' + esc(pid) + '">' + (who.includes(pid) ? ic('check') : '') + esc(pname(pid)) + '</button>').join('') + (it.qty > 1 ? '<span class="muted" style="font-size:13px">' + it.qty + ' Stk.</span>' : '') + (it.note ? '<span class="muted" style="font-size:13px">' + esc(it.note) + '</span>' : '') + '</div>'
       : ((it.qty > 1 || it.note) ? '<div class="who muted" style="font-size:13px">' + (it.qty > 1 ? it.qty + ' Stk.' : '') + (it.note ? ' ' + esc(it.note) : '') + '</div>' : '')) +
     '</div>';
 }
