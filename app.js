@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -211,8 +211,17 @@ function handleJoin() {
     history.replaceState(null, '', location.pathname);
   } catch (e) { console.warn('Einladungslink ungültig', e); }
 }
+// Feste gemeinsame Gruppe (Dominiks Wahl): jede Installation ist ohne Einladungslink verbunden.
+const FIXED_HOUSE = 'teilo4ny8qdhbd22q479xqrjdh';
 async function initFirebase() {
   handleJoin();
+  if (joined) LS.set('fixedDone', true);
+  if (FB.cfg && FB.cfg.projectId === 'freshpentry' && FB.house !== FIXED_HOUSE && !LS.get('fixedDone', false)) {
+    // Bisher auf diesem Gerät angelegte Daten in die feste Gruppe mitnehmen
+    LS.set('migrate', { bills: S.bills, payments: S.payments, people: S.peopleDocs });
+    FB.house = FIXED_HOUSE; LS.set('house', FIXED_HOUSE);
+  }
+  LS.set('fixedDone', true);
   if (!S.me) setTimeout(askWho, 300);
   if (!FB.cfg) { setSync('local'); return; }
   if (!FB.house) { FB.house = randCode(); LS.set('house', FB.house); }
@@ -230,7 +239,7 @@ async function initFirebase() {
     if (mig) {
       // Rechnungen, die vor dem Beitreten auf diesem Gerät angelegt wurden, in die gemeinsame Gruppe übernehmen
       try { localStorage.removeItem('teilen.migrate'); } catch (e) {}
-      for (const c of ['bills', 'payments']) for (const id in (mig[c] || {})) { const o = Object.assign({}, mig[c][id]); delete o._local; put(c, id, o).catch(() => {}); }
+      for (const c of ['bills', 'payments', 'people']) for (const id in (mig[c] || {})) { const o = Object.assign({}, mig[c][id]); delete o._local; put(c, id, o).catch(() => {}); }
       joined = true;
     }
     if (joined) toast('Verbunden – ihr teilt jetzt dieselben Rechnungen');
@@ -1215,7 +1224,7 @@ document.addEventListener('click', async (e) => {
       try { j = b64d(m ? decodeURIComponent(m[1]) : v); } catch (e) {}
       if (!j || !j.c || !j.c.apiKey || !j.h) { toast('Das ist kein gültiger Einladungslink.'); break; }
       if (j.h === FB.house) { toast('Du bist schon in dieser Gruppe.'); closeSheet(); break; }
-      LS.set('migrate', { bills: S.bills, payments: S.payments }); LS.set('fbcfg', j.c); LS.set('house', j.h); LS.set('data', { bills: {}, payments: {}, people: {} });
+      LS.set('migrate', { bills: S.bills, payments: S.payments, people: S.peopleDocs }); LS.set('fixedDone', true); LS.set('fbcfg', j.c); LS.set('house', j.h); LS.set('data', { bills: {}, payments: {}, people: {} });
       location.replace(location.pathname); break;
     }
     case 'fbreset': try { localStorage.removeItem('teilen.fbcfg'); localStorage.removeItem('teilen.house'); } catch (e) {} location.reload(); break;
