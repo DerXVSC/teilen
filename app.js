@@ -1,4 +1,4 @@
-/* Teilen – App-Logik */
+/* Teilo – App-Logik */
 {
 'use strict';
 const L = window.Lib;
@@ -918,7 +918,7 @@ function buildCSV(per, withItems) {
 }
 function summaryText() {
   const Lg = ledger(); const ds = L.debts(Lg);
-  let t = 'Teilen – Stand ' + new Date().toLocaleDateString('de-DE') + '\n';
+  let t = 'Teilo – Stand ' + new Date().toLocaleDateString('de-DE') + '\n';
   if (!ds.length) t += 'Alles ausgeglichen ✓\n';
   for (const d of ds) t += pname(d.from) + ' → ' + pname(d.to) + ': ' + fmt(d.amount) + '\n';
   const b = periodBills('cur');

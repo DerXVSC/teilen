@@ -1,6 +1,6 @@
 {
-  "name": "Teilen – Rechnungen",
-  "short_name": "Teilen",
+  "name": "Teilo – Rechnungen teilen",
+  "short_name": "Teilo",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
