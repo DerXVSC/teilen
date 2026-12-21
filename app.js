@@ -87,7 +87,7 @@ function applyTheme() {
     mode = vt === 'light' || vt === 'dark' ? vt : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   }
   document.documentElement.classList.toggle('lt', mode === 'light');
-  const m = $('meta[name=theme-color]'); if (m) m.content = mode === 'light' ? '#ffffff' : '#000000';
+  const m = $('meta[name=theme-color]'); if (m) m.content = mode === 'light' ? '#ffffff' : '#16181d';
 }
 applyTheme();
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (e) {}
@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -855,7 +855,6 @@ function renderEditor() {
   h += '<label class="f" for="edTitle">Wofür?</label><input class="in" id="edTitle" placeholder="z. B. REWE, Pizza, Drogerie" value="' + esc(D.title) + '" autocomplete="off">';
   h += '<div class="row" style="gap:10px"><div style="flex:1"><label class="f" for="edDate">Datum</label><input class="in" id="edDate" type="date" value="' + esc(D.date) + '"></div></div>';
   h += '<label class="f">Kategorie</label><div class="chips">' + CATS.map((c) => '<button class="chip' + (D.category === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + esc(c.name) + '</button>').join('') + '</div>';
-  h += '<label class="f">Bezahlt von</label><div class="chips">' + people().map((p) => '<button class="chip' + (D.payer === p.id ? ' on' : '') + '" data-payer="' + esc(p.id) + '">' + av(p.id) + esc(p.id === me() ? p.name + ' (ich)' : p.name) + '</button>').join('') + '</div>';
   h += '<label class="f">Geteilt zwischen</label><div class="chips">' + people().map((p) => '<button class="chip' + (D.participants.includes(p.id) ? ' on' : '') + '" data-part="' + esc(p.id) + '">' + av(p.id) + esc(p.name) + '</button>').join('') + '<button class="chip" data-act="addperson-ed">+ Person</button></div>';
   h += '<label class="f">Aufteilung</label><div class="seg" role="group">' + [['equal', 'Gleichmäßig'], ['items', 'Nach Positionen'], ['custom', 'Prozent']].map(([id, n]) => '<button class="' + (D.mode === id ? 'on' : '') + '" data-mode="' + id + '">' + n + '</button>').join('') + '</div>';
   if (D.mode === 'custom') {
@@ -864,10 +863,11 @@ function renderEditor() {
       '<div class="kv"><span class="muted">Summe</span><b class="' + (Math.abs(sumW - 100) < 0.01 ? 'pos' : 'neg') + '">' + String(Math.round(sumW * 100) / 100).replace('.', ',') + ' %</b></div></div>';
   }
   if (D.mode === 'items' && !hasItems) h += '<p class="muted" style="font-size:14px">Füge unten Positionen hinzu und tippe bei jeder auf die Personen, die sie teilen.</p>';
+  if (!(D.mode === 'items' && hasItems)) h += '<label class="f">Wer hat bezahlt? <span class="muted" style="font-weight:500">Karte antippen</span></label>' + '<div class="mini" id="edMini">' + miniHTML() + '</div>';
   // Positionen
   h += '<div class="sec-h" style="margin-top:22px"><h2 style="font-size:17px">Positionen' + (hasItems ? ' · ' + D.items.length : '') + '</h2><button data-act="additem">+ Position</button></div>';
   if (D.mode === 'items' && hasItems) {
-    h += '<div class="mini" id="edMini">' + miniHTML() + '</div>';
+    h += '<label class="f">Wer hat bezahlt? <span class="muted" style="font-weight:500">Karte antippen</span></label>' + '<div class="mini" id="edMini">' + miniHTML() + '</div>';
     h += '<div class="bulk"><span class="muted">Alle:</span>' + D.participants.map((pid) => '<button class="pill" style="--pc:' + esc(person(pid).color) + '" data-act="allto" data-pid="' + esc(pid) + '">' + esc(pname(pid)) + '</button>').join('') + '<button class="pill both" style="--pg:' + whoGrad(D.participants) + '" data-act="allto" data-pid="">Teilen</button></div>';
   }
   h += '<div id="items">' + D.items.map((it, i) => itemRow(it, i)).join('') + '</div>';
