@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -792,7 +792,7 @@ async function scanFile(file) {
     draft.title = (r.store || 'Einkauf').replace(/\s+(gmbh|ag|kg|ohg|e\.?\s?k\.?|ug|& co\.?.*|markt gmbh)$/i, '').replace(/\s+(gmbh|ag|kg)$/i, '').trim() || 'Einkauf';
     draft.date = r.date && r.date <= today() ? r.date : today();
     draft.items = items;
-    draft.category = guessCat(r.store + ' ' + items.map((i) => i.name).join(' '));
+    draft.category = guessCat(items.map((i) => i.name).join(' '), r.store);
     if (r.totalFound) { draft.scanTotal = r.total; }
     draft.mode = items.length ? 'items' : 'equal';
     if (!items.length && r.total) { draft.total = r.total; }
@@ -804,14 +804,18 @@ async function scanFile(file) {
     const b = $('.sh-b', sh); if (b && !$('#manualFallback', sh)) b.insertAdjacentHTML('beforeend', '<div class="btns"><button class="btn" id="manualFallback" data-act="manual">Manuell eingeben</button></div>');
   }
 }
-function guessCat(t) {
+function guessCat(t, store) {
+  // Zuerst der Laden: ein Supermarkt ist immer „Lebensmittel“, auch wenn Duschgel oder Wein auf dem Bon steht
+  const st = (store || '').toLowerCase();
+  if (/rewe|edeka|lidl|aldi|netto|penny|kaufland|real\b|norma|globus|tegut|marktkauf|hit\b|famila|nahkauf|denns|alnatura|bio ?company|e ?center|np\b/.test(st)) return 'food';
+  if (/\bdm\b|rossmann|m[uü]ller|budni|drogerie/.test(st)) return 'drug';
+  if (/ikea|obi|bauhaus|hornbach|toom|hagebau|globus baumarkt|action|tedi|woolworth/.test(st)) return 'home';
+  if (/aral|shell|esso|jet\b|total|avia|\bdb\b|bahn|taxi|uber|tankstelle/.test(st)) return 'travel';
+  if (/trattoria|pizzeria|restaurant|ristorante|caf[eé]|bistro|kebab|d[öo]ner|burger|sushi|mcdonald|bäckerei|baeckerei/.test(st)) return 'resto';
+  if (/kino|theater|museum|cinemaxx|cineplex/.test(st)) return 'fun';
   t = (t || '').toLowerCase();
-  if (/dm\b|rossmann|müller|mueller|drogerie|shampoo|zahnpasta|duschgel/.test(t)) return 'drug';
-  if (/trattoria|pizzeria|restaurant|ristorante|café|cafe|bar\b|bistro|kebab|döner|burger|sushi|tisch|bedienung|pizza|pasta|wein/.test(t)) return 'resto';
-  if (/ikea|obi|bauhaus|hornbach|toom|haushalt|küchenrolle|kuechenrolle/.test(t)) return 'home';
-  if (/tank|aral|shell|esso|jet\b|db\b|bahn|taxi|uber/.test(t)) return 'travel';
-  if (/kino|theater|museum|ticket|eintritt/.test(t)) return 'fun';
-  if (/rewe|edeka|lidl|aldi|netto|penny|kaufland|real|markt|milch|brot|banane|tomate|nudel/.test(t)) return 'food';
+  if (/tisch|bedienung|trinkgeld/.test(t)) return 'resto';
+  if (/shampoo|zahnpasta|duschgel|deo\b/.test(t) && !/milch|brot|banane|tomate|nudel|käse|wurst/.test(t)) return 'drug';
   return 'food';
 }
 
