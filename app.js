@@ -860,7 +860,8 @@ function whoGrad(ids, dir) {
 }
 function miniHTML() {
   const s = L.billShares(D);
-  return D.participants.map((id) => '<div class="mini-p" style="--pc:' + esc(person(id).color) + '"><span>' + esc(pname(id)) + '</span><b>' + fmt(s.shares[id] || 0) + '</b></div>').join('');
+  const paid = (id) => D.payer === id;
+  return D.participants.map((id) => '<button class="mini-p' + (paid(id) ? ' paid' : '') + '" style="--pc:' + esc(person(id).color) + '" data-payer="' + esc(id) + '"><span>' + esc(pname(id)) + (paid(id) ? ' · <i>hat bezahlt</i>' : '') + '</span><b>' + fmt(s.shares[id] || 0) + '</b><small>' + (paid(id) ? 'eigener Anteil' : 'zahlt ' + esc(pname(D.payer)) + ' zurück') + '</small></button>').join('');
 }
 function itemRow(it, i) {
   const showWho = D.mode === 'items';
@@ -868,7 +869,7 @@ function itemRow(it, i) {
   const all = who.length === D.participants.length;
   const cyc = false;
   const pillTxt = all ? (D.participants.length === 2 ? 'Beide' : 'Alle') : who.map(pname).join(' + ');
-  return '<div class="pos-row' + (it.fixed ? ' fix' : '') + (showWho ? ' as' : '') + '" data-i="' + i + '"' + (showWho ? ' style="--pgv:' + whoGrad(who, '180deg') + '"' : '') + '>' +
+  return '<div class="pos-row' + (it.fixed ? ' fix' : '') + (showWho ? ' as' : '') + '" data-i="' + i + '"' + '' + '>' +
     (cyc ? '<button class="pill cyc' + (all ? ' both' : '') + '" data-cycle="' + i + '" style="--pc:' + esc(person(who[0]).color) + ';--pg:' + whoGrad(who) + '">' + esc(pillTxt) + '</button>' : '') +
     '<input class="in" id="in_' + esc(it.id) + '" data-iname="' + i + '" value="' + esc(it.name) + '" placeholder="Artikel" aria-label="Artikel">' +
     '<input class="in pr" id="ip_' + esc(it.id) + '" data-iprice="' + i + '" inputmode="decimal" value="' + esc(moneyIn(it.price)) + '" placeholder="0,00" aria-label="Preis">' +
