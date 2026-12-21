@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -446,19 +446,43 @@ function vPays() {
 
 function vMore() {
   let h = header('Mehr');
-  h += '<div class="sec-h"><h2>Ich bin</h2></div><div class="chips">' + people().map((p) => '<button class="chip' + (p.id === me() ? ' on' : '') + '" data-me="' + esc(p.id) + '">' + av(p.id) + esc(p.name) + '</button>').join('') + '</div>';
-  h += '<div class="sec-h"><h2>Personen</h2><button data-act="addperson">+ Hinzufügen</button></div><div class="card">' + people().map((p) => '<button class="set" data-act="editperson" data-id="' + esc(p.id) + '"><span class="row">' + av(p.id) + '<span>' + esc(p.name) + (p.core ? '' : '') + '</span></span><span class="v">' + (p.core ? 'Standard' : 'Bearbeiten') + '</span></button>').join('') + '</div>';
+  // Du
+  const mp = person(me());
+  h += '<div class="card prof">' + av(me(), 48) + '<div class="grow"><div class="it-t">Du bist ' + esc(mp.name) + '</div><div class="it-s">Auf diesem Handy</div></div></div>';
+  h += '<div class="chips" style="margin-top:8px">' + people().map((p) => '<button class="chip' + (p.id === me() ? ' on' : '') + '" data-me="' + esc(p.id) + '">' + av(p.id) + esc(p.name) + '</button>').join('') + '</div>';
+  // Verbindung
+  if (!IS_ART) {
+    const st = { on: ['ok', 'Verbunden'], wait: ['w', 'Verbinde …'], slow: ['w', 'Offline – wird nachgeholt'], off: ['bad', 'Keine Verbindung'], local: ['bad', 'Nicht verbunden'] }[S.sync] || ['w', '…'];
+    h += '<div class="sec-h"><h2>Gemeinsam nutzen</h2></div><div class="card">' +
+      '<div class="conn"><span class="dot ' + st[0] + '"></span><b>' + st[1] + '</b></div>' +
+      '<p class="it-s" style="margin:6px 0 12px">Alle, die Teilo öffnen, sehen automatisch dieselben Rechnungen. Kein Code, kein Link nötig.</p>' +
+      '<div class="avs">' + people().map((p) => '<span class="avn">' + av(p.id, 36) + '<small>' + esc(p.name) + '</small></span>').join('') + '</div>' +
+      '<button class="btn" data-act="shareapp" style="width:100%;margin-top:14px">' + ic('copy') + 'Teilo an jemanden schicken</button>' +
+      '<p class="it-s" style="margin-top:8px">Die Person öffnet den Link, installiert die App und wählt ihren Namen. Fertig.</p></div>';
+  } else h += '<div class="sec-h"><h2>Synchronisierung</h2></div><div class="card help">' + syncHelp() + '</div>';
+  // Personen
+  h += '<div class="sec-h"><h2>Personen</h2><button data-act="addperson">+ Hinzufügen</button></div><div class="card">' + people().map((p) => '<button class="set" data-act="editperson" data-id="' + esc(p.id) + '"><span class="row">' + av(p.id) + '<span>' + esc(p.name) + '</span></span><span class="v">Bearbeiten ›</span></button>').join('') + '</div>';
+  // Darstellung
   h += '<div class="sec-h"><h2>Darstellung</h2></div><div class="seg" role="group" aria-label="Farbschema">' + [['auto', 'Automatisch'], ['dark', 'Dunkel'], ['light', 'Hell']].map(([id, n]) => '<button class="' + (S.theme === id ? 'on' : '') + '" data-theme-set="' + id + '">' + n + '</button>').join('') + '</div>';
-  h += '<div class="sec-h"><h2>Export</h2></div><div class="card">' +
+  // Export
+  h += '<div class="sec-h"><h2>Abrechnung & Backup</h2></div><div class="card">' +
     '<button class="set" data-act="export"><span>Abrechnung als PDF oder CSV</span><span class="v">›</span></button>' +
-    '<button class="set" data-act="copysum"><span>Kurzübersicht kopieren (für WhatsApp)</span><span class="v">›</span></button>' +
-    '<button class="set" data-act="backup"><span>Backup speichern (JSON)</span><span class="v">›</span></button>' +
+    '<button class="set" data-act="copysum"><span>Kurzübersicht für WhatsApp kopieren</span><span class="v">›</span></button>' +
+    '<button class="set" data-act="backup"><span>Backup speichern</span><span class="v">›</span></button>' +
     '<button class="set" data-act="import"><span>Backup einspielen</span><span class="v">›</span></button></div>';
-  h += '<div class="sec-h"><h2>Synchronisierung</h2></div><div class="card help">' + syncHelp() + '</div>';
-  if (!IS_ART) h += '<div class="sec-h"><h2>App</h2></div><div class="card">' +
-    (UPD ? '<button class="set" data-act="doupdate"><span>Update auf Version ' + esc(UPD) + ' laden</span><span class="v">›</span></button>' : '') +
-    '<button class="set" data-act="checkupdate"><span>Nach Updates suchen</span><span class="v">Version ' + APP_VERSION + '</span></button></div>';
-  h += '<p class="muted" style="font-size:13px;margin-top:24px">Teilo · Bon-Erkennung läuft komplett auf deinem Gerät (Tesseract OCR), kostenlos und ohne Upload.</p>';
+  // App
+  if (!IS_ART) {
+    h += '<div class="sec-h"><h2>App</h2></div><div class="card">' +
+      (UPD ? '<button class="set" data-act="doupdate"><span><b>Update auf ' + esc(UPD) + ' laden</b></span><span class="v">›</span></button>' : '') +
+      '<button class="set" data-act="checkupdate"><span>Nach Updates suchen</span><span class="v">Version ' + APP_VERSION + '</span></button></div>';
+    h += '<details class="card adv"><summary>Erweitert</summary>' +
+      '<p class="it-s">Gruppen-Code: <b>' + esc(String(FB.house || '').slice(0, 6).toUpperCase()) + '</b></p>' +
+      '<button class="set" data-act="invite"><span>Einladungslink kopieren</span><span class="v">›</span></button>' +
+      '<button class="set" data-act="joinpaste"><span>Einladungslink einfügen</span><span class="v">›</span></button>' +
+      '<button class="set" data-act="fbreset"><span>Verbindung auf diesem Gerät trennen</span><span class="v">›</span></button>' +
+      '<p class="it-s">Installieren: iPhone (Safari) → Teilen → „Zum Home-Bildschirm“. Android (Chrome) → ⋮ → „App installieren“.</p></details>';
+  }
+  h += '<p class="muted" style="font-size:13px;margin-top:24px;text-align:center">Teilo ' + APP_VERSION + '</p>';
   return h;
 }
 function syncHelp() {
@@ -1244,6 +1268,13 @@ document.addEventListener('click', async (e) => {
     case 'export': openExport(); break;
     case 'fbsave': { const cfg = parseConfig(($('#fbCfg') || {}).value); if (!cfg) { toast('Konfiguration nicht erkannt – bitte den ganzen Block mit apiKey, projectId und appId einfügen.'); break; } FB.cfg = cfg; LS.set('fbcfg', cfg); if (!FB.house) { FB.house = randCode(); LS.set('house', FB.house); } render(); initFirebase(); break; }
     case 'invite': copyText(inviteLink(), 'Einladungslink kopiert – jetzt an Juliette schicken'); break;
+    case 'shareapp': {
+      const url = location.origin + location.pathname;
+      const text = 'Teilo – Rechnungen teilen. Öffne den Link und installiere die App, dann sind wir verbunden:';
+      if (navigator.share) navigator.share({ title: 'Teilo', text, url }).catch(() => {});
+      else copyText(text + ' ' + url, 'Link kopiert – jetzt verschicken');
+      break;
+    }
     case 'checkupdate': checkUpdate(true); break;
     case 'doupdate': doUpdate(); break;
     case 'joinpaste': openSheet(sheetHead('Einladung annehmen') + '<div class="sh-b"><p class="muted" style="margin-top:0">Füge hier den Einladungslink ein, den du bekommen hast. Danach siehst du dieselben Rechnungen.</p><textarea class="in" id="joinIn" rows="4" placeholder="https://derxvsc.github.io/teilen/?join=…"></textarea><div class="btns"><button class="btn" data-act="joindo">Beitreten</button></div></div>', { name: 'join' }); break;
