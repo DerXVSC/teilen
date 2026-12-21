@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -164,6 +164,9 @@ function showUpdateBar() {
 async function doUpdate() {
   toast('Update wird geladen …');
   try {
+    // GitHub Pages lässt Dateien ~10 Min. im Browser-Cache – daher ausdrücklich neu vom Server holen
+    const files = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+    await Promise.all(files.map((f) => fetch(f, { cache: 'reload' }).catch(() => {})));
     const ks = await caches.keys();
     await Promise.all(ks.filter((k) => k !== 'teilen-share').map((k) => caches.delete(k)));
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
@@ -613,6 +616,85 @@ async function readPdf(file) {
   return { text, canvases };
 }
 
+/* ---------- KI-Bonerkennung (Gemini über Firebase AI Logic, Gratis-Kontingent) ---------- */
+// Nur Gratis-Modelle. Im Spark-Tarif lehnt Google Anfragen über dem Limit ab, es entstehen keine Kosten.
+const AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+const AI_RECAPTCHA = '6Lf-Sk0uAAAAAHSTyxqgbv3Cuh3mjmE9pJtJKe6q';
+let aiApp = null;
+const aiOn = () => !IS_ART && navigator.onLine && !!window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId === 'freshpentry';
+async function aiModel(i) {
+  const m = await import('./vendor/fb-ai.js');
+  if (!aiApp) {
+    const core = await import('./vendor/fb-core.js');
+    aiApp = core.initializeApp(window.FIREBASE_CONFIG, 'teilo-ai');
+    try { m.initializeAppCheck(aiApp, { provider: new m.ReCaptchaEnterpriseProvider(AI_RECAPTCHA), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn(e); }
+  }
+  const S_ = m.Schema;
+  const schema = S_.object({
+    properties: {
+      isReceipt: S_.boolean(),
+      store: S_.string({ description: 'Name des Geschäfts, z. B. "REWE", "Lidl", "dm"' }),
+      date: S_.string({ description: 'Kaufdatum als JJJJ-MM-TT, sonst leer' }),
+      total: S_.number({ description: 'Zu zahlender Gesamtbetrag in Euro' }),
+      items: S_.array({ items: S_.object({ properties: {
+        name: S_.string({ description: 'Artikel, gut lesbar auf Deutsch, z. B. "Vollmilch 3,5 %"' }),
+        price: S_.number({ description: 'Zeilenpreis in Euro (Menge × Einzelpreis). Rabatte, Pfandrückgabe und Gutscheine negativ.' }),
+        qty: S_.integer({ description: 'Menge/Stückzahl, sonst 1' }),
+      } }) }),
+    },
+    optionalProperties: ['store', 'date', 'total'],
+  });
+  return m.getGenerativeModel(m.getAI(aiApp, { backend: new m.GoogleAIBackend() }), { model: AI_MODELS[i], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1 } });
+}
+async function aiReceipt(canvas) {
+  const b64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  const prompt = 'Lies diesen deutschen Kassenbon aus. Liste jede gekaufte Position mit Zeilenpreis in Euro. Pfand gehört als eigene Position dazu, ' +
+    'Rabatte und Pfandrückgaben als negative Position. Keine Zwischensummen, MwSt-Zeilen, Zahlungsarten oder Rückgeld als Position. ' +
+    'Wenn das Bild kein Kassenbon ist, setze isReceipt auf false. Heute ist ' + today() + '. Antworte nur mit JSON.';
+  let last;
+  for (let i = 0; i < AI_MODELS.length; i++) {
+    try {
+      const res = await (await aiModel(i)).generateContent([prompt, { inlineData: { mimeType: 'image/jpeg', data: b64 } }]);
+      const j = JSON.parse(res.response.text());
+      if (j.isReceipt === false) throw new Error('NOT_RECEIPT');
+      const items = (j.items || []).filter((it) => it && it.name && isFinite(it.price) && it.price !== 0)
+        .map((it) => ({ name: String(it.name).trim(), price: Math.round(it.price * 100), qty: it.qty > 0 ? it.qty : 1 }));
+      if (!items.length && !(j.total > 0)) throw new Error('NO_ITEMS');
+      const total = j.total > 0 ? Math.round(j.total * 100) : items.reduce((a, b) => a + b.price, 0);
+      return { store: j.store || '', date: /^\d{4}-\d{2}-\d{2}$/.test(j.date || '') ? j.date : '', items, total, totalFound: j.total > 0, ai: true };
+    } catch (e) {
+      last = e; const t = String(e && (e.message || e));
+      console.warn('KI-Modell', AI_MODELS[i], t);
+      if (/\b404\b|not found|is not supported|unknown model|\b429\b|RESOURCE_EXHAUSTED|quota/i.test(t)) continue;
+      throw e;
+    }
+  }
+  throw last;
+}
+function aiErrorText(e) {
+  const m = String(e && (e.message || e.code || e));
+  const det = ((m.match(/\[\d{3}[^\]]*\][^(]*/) || [m])[0]).trim().slice(0, 140);
+  if (/NOT_RECEIPT/.test(m)) return 'Die KI hat keinen Kassenbon erkannt.';
+  if (/NO_ITEMS/.test(m)) return 'Die KI konnte keine Positionen lesen.';
+  if (/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(m)) return 'Das kostenlose KI-Kontingent ist für heute aufgebraucht.';
+  if (/app.?check|attest|recaptcha/i.test(m)) return 'Der KI-Schutz (App Check) hat die Anfrage abgelehnt (' + det + ').';
+  if (/\b40[13]\b|PERMISSION_DENIED|api.?key|not.?enabled|SERVICE_DISABLED/i.test(m)) return 'Die KI ist im Firebase-Projekt nicht freigeschaltet (' + det + ').';
+  if (!navigator.onLine) return 'Ohne Internet keine KI.';
+  return 'Die KI konnte den Bon nicht lesen (' + det + ').';
+}
+function rawCanvas(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Bild konnte nicht gelesen werden')); };
+    img.src = url;
+  });
+}
+
 async function scanFile(file) {
   closeAll();
   const sh = openSheet(sheetHead('Bon wird gelesen') + '<div class="sh-b"><img class="scanimg" id="scanImg" alt="Kassenbon"><div class="prog"><i id="scanBar"></i></div><p class="muted" id="scanMsg" style="text-align:center">Bild wird vorbereitet …</p></div>', { name: 'scan' });
@@ -631,20 +713,37 @@ async function scanFile(file) {
       for (const c of canvases) { if (cancelled) return ''; msg('Text wird erkannt …', 0.25); const { data } = await w.recognize(c); t += data.text + '\n'; }
       return t;
     };
+    let r = null, aiErr = null;
+    const tryAi = async (canvas) => {
+      if (!aiOn()) return;
+      msg('KI liest den Bon …', 0.4);
+      try { r = await aiReceipt(canvas); } catch (e) { console.warn('KI', e); aiErr = aiErrorText(e); }
+    };
     if (isPdf(file)) {
       msg('PDF wird gelesen …', 0.1);
-      const r = await readPdf(file);
-      if (r.canvases[0]) $('#scanImg', sh).src = r.canvases[0].toDataURL('image/jpeg', 0.6);
-      if (r.text.replace(/[^A-Za-zÄÖÜäöü]/g, '').length >= 15 && /\d[.,]\d{2}/.test(r.text)) { text = r.text; msg('Text aus PDF übernommen', 1); }
-      else text = await ocr(r.canvases.slice(0, 3).map(enhance));
+      const pd = await readPdf(file);
+      if (pd.canvases[0]) $('#scanImg', sh).src = pd.canvases[0].toDataURL('image/jpeg', 0.6);
+      if (pd.text.replace(/[^A-Za-zÄÖÜäöü]/g, '').length >= 15 && /\d[.,]\d{2}/.test(pd.text)) { text = pd.text; msg('Text aus PDF übernommen', 1); }
+      else {
+        if (pd.canvases[0]) await tryAi(pd.canvases[0]);
+        if (!r && !cancelled) text = await ocr(pd.canvases.slice(0, 3).map(enhance));
+      }
     } else {
-      const { canvas, preview } = await preprocess(file);
-      $('#scanImg', sh).src = preview;
-      text = await ocr([canvas]);
+      if (aiOn()) {
+        const raw = await rawCanvas(file);
+        $('#scanImg', sh).src = raw.toDataURL('image/jpeg', 0.6);
+        await tryAi(raw);
+      }
+      if (!r && !cancelled) {
+        const { canvas, preview } = await preprocess(file);
+        $('#scanImg', sh).src = preview;
+        text = await ocr([canvas]);
+      }
     }
     if (cancelled) return;
+    if (aiErr) toast(aiErr + ' Die normale Texterkennung wurde genutzt.');
     const data = { text };
-    const r = L.parseReceipt(data.text);
+    if (!r) r = L.parseReceipt(data.text);
     closeSheet();
     const items = r.items.map((it) => ({ id: uid(), name: it.name, price: it.price, qty: it.qty || 1, who: [], fixed: !!it.fixed, note: it.note || '' }));
     const draft = newBill();
