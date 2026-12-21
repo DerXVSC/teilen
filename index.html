@@ -132,6 +132,16 @@ html.lt .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .pos-row .in{min-height:42px;padding:0 10px}
 .pos-row .pr{text-align:right}
 .pos-row .who{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pos-row.as{grid-template-columns:auto minmax(0,1fr) 88px 32px;position:relative;padding-left:12px}
+.pos-row.as::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:3px;background:var(--pgv)}
+.pill{min-height:34px;min-width:82px;padding:0 12px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;background:var(--pc);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.pill.both{background:var(--pg)}
+.pos-row.as .who{grid-column:2/-1}
+.mini{display:flex;gap:8px;margin:4px 0 10px;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0}
+.mini-p{flex:1;border-radius:12px;padding:8px 10px;background:var(--s1);border-left:5px solid var(--pc);display:flex;flex-direction:column;font-size:13px}
+.mini-p b{font-size:17px}
+.bulk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:13px}
+.bulk .pill{min-height:30px;font-size:12px}
 .pos-row.fix .pr{border-color:var(--warn)}
 .who .chip{min-height:32px;padding:0 10px 0 4px;font-size:13px}
 .x{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink3)}
