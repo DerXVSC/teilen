@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -698,6 +698,7 @@ async function aiReceipt(canvas) {
   let last;
   for (let i = 0; i < AI_MODELS.length; i++) {
     try {
+      if (window.Zentrale) Zentrale.ki();
       const res = await (await aiModel(i)).generateContent([prompt, { inlineData: { mimeType: 'image/jpeg', data: b64 } }]);
       const j = JSON.parse(res.response.text());
       if (j.isReceipt === false) throw new Error('NOT_RECEIPT');
