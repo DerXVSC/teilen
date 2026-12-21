@@ -136,7 +136,7 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 let UPD = null; // neuere Version vom Server, falls vorhanden
 async function checkUpdate(manual) {
   if (IS_ART) return false;
@@ -308,6 +308,7 @@ function render(fromSnap) {
   window.scrollTo(0, y);
   if (S.tab === 'home') drawChart();
   renderTabs();
+  try { mzCheck(); } catch (e) { console.warn('mz', e); }
 }
 function renderTabs() {
   const t = [['home', 'Übersicht', 'home'], ['bills', 'Rechnungen', 'list'], ['+', '', 'plus'], ['pays', 'Zahlungen', 'pay'], ['more', 'Mehr', 'more']];
@@ -464,6 +465,7 @@ function vMore() {
   h += '<div class="sec-h"><h2>Personen</h2><button data-act="addperson">+ Hinzufügen</button></div><div class="card">' + people().map((p) => '<button class="set" data-act="editperson" data-id="' + esc(p.id) + '"><span class="row">' + av(p.id) + '<span>' + esc(p.name) + '</span></span><span class="v">Bearbeiten ›</span></button>').join('') + '</div>';
   // Darstellung
   h += '<div class="sec-h"><h2>Darstellung</h2></div><div class="seg" role="group" aria-label="Farbschema">' + [['auto', 'Automatisch'], ['dark', 'Dunkel'], ['light', 'Hell']].map(([id, n]) => '<button class="' + (S.theme === id ? 'on' : '') + '" data-theme-set="' + id + '">' + n + '</button>').join('') + '</div>';
+  h += '<label class="f" style="margin-top:14px">Euro-Männchen „Cent“</label><div class="seg" role="group" aria-label="Euro-Männchen">' + [['on', 'An'], ['off', 'Aus']].map(([id, n]) => '<button class="' + ((S.mascot ? 'on' : 'off') === id ? 'on' : '') + '" data-mascot-set="' + id + '">' + n + '</button>').join('') + '</div>';
   // Export
   h += '<div class="sec-h"><h2>Abrechnung & Backup</h2></div><div class="card">' +
     '<button class="set" data-act="export"><span>Abrechnung als PDF oder CSV</span><span class="v">›</span></button>' +
@@ -1205,6 +1207,7 @@ document.addEventListener('click', async (e) => {
   if (d.filter) { S.filter = d.filter; render(); return; }
   if (d.whoami) { S.me = d.whoami; LS.set('me', d.whoami); closeSheet(); render(); return; }
   if (d.me) { S.me = d.me; LS.set('me', d.me); render(); toast('Du bist jetzt ' + pname(d.me)); return; }
+  if (d.mascotSet) { S.mascot = d.mascotSet === 'on'; LS.set('mascot', S.mascot); render(); if (S.mascot) { Mz.busy = false; mzShow('in', 'wave', 'Hallo! Ich bin Cent 👋', 3000); mzSchedule(); } else { mzHide(); clearTimeout(Mz.timer); } return; }
   if (d.themeSet) { S.theme = d.themeSet; LS.set('theme', S.theme); applyTheme(); render(); return; }
   // Editor
   if (D && t.closest('#ed, .sheet')) {
@@ -1375,6 +1378,113 @@ function start(data) {
   const warm = () => getWorker().catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(warm, 4000)); else setTimeout(warm, 6000);
 }
+/* ---------- Euro-Männchen „Cent“ ---------- */
+const Mz = { el: null, seen: null, lastBal: null, timer: 0, busy: false, ready: false };
+S.mascot = LS.get('mascot', true);
+function mzSvg() {
+  return '<svg viewBox="0 0 80 96" aria-hidden="true"><defs><radialGradient id="mzG" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".55" stop-color="#f6c443"/><stop offset="1" stop-color="#d99a1e"/></radialGradient></defs>' +
+    '<g class="mz-legs" stroke="#b97f12" stroke-width="4.5" stroke-linecap="round" fill="none"><path class="mz-l" d="M30 70 L27 86"/><path class="mz-r" d="M50 70 L53 86"/></g>' +
+    '<g fill="#b97f12"><ellipse class="mz-fl" cx="24" cy="88" rx="7" ry="3.6"/><ellipse class="mz-fr" cx="56" cy="88" rx="7" ry="3.6"/></g>' +
+    '<g class="mz-body"><circle cx="40" cy="40" r="33" fill="#c98d17"/><circle cx="40" cy="38" r="31" fill="url(#mzG)"/><circle cx="40" cy="38" r="25" fill="none" stroke="#e7ab2c" stroke-width="2"/>' +
+    '<text x="40" y="65" text-anchor="middle" font-size="14" font-weight="800" fill="#a8720c" opacity=".7" font-family="system-ui,sans-serif">€</text>' +
+    '<g class="mz-eyes"><ellipse cx="30" cy="32" rx="7.5" ry="9" fill="#fff"/><ellipse cx="50" cy="32" rx="7.5" ry="9" fill="#fff"/><g class="mz-pup" fill="#1b1d24"><circle cx="31.5" cy="33.5" r="4"/><circle cx="51.5" cy="33.5" r="4"/><circle cx="33" cy="31.5" r="1.4" fill="#fff"/><circle cx="53" cy="31.5" r="1.4" fill="#fff"/></g></g>' +
+    '<ellipse cx="22" cy="45" rx="4" ry="2.4" fill="#f59a8f" opacity=".55"/><ellipse cx="58" cy="45" rx="4" ry="2.4" fill="#f59a8f" opacity=".55"/>' +
+    '<path class="mz-mouth" d="M35 46 Q40 50 45 46" stroke="#8a5a08" stroke-width="2.2" fill="none" stroke-linecap="round"/></g></svg>';
+}
+function mzEnsure() {
+  if (Mz.el) return Mz.el;
+  const el = document.createElement('div');
+  el.id = 'mascot'; el.className = 'mz';
+  el.innerHTML = '<div class="mz-bub" role="status"></div><button class="mz-fig" aria-label="Euro-Männchen">' + mzSvg() + '</button>';
+  document.body.appendChild(el);
+  el.querySelector('.mz-fig').addEventListener('click', (e) => { e.stopPropagation(); mzTap(); });
+  Mz.el = el; return el;
+}
+const mzWait = (ms) => new Promise((r) => setTimeout(r, ms));
+function mzOk() { return S.mascot && !document.hidden && !sheetOpen() && !IS_ART; }
+async function mzShow(mode, act, msg, ms) {
+  if (Mz.busy || !mzOk()) return false;
+  Mz.busy = true;
+  const el = mzEnsure();
+  const side = Math.random() < 0.5 ? 'l' : 'r';
+  el.className = 'mz side-' + side;
+  void el.offsetWidth;
+  el.classList.add('mz-' + mode); // mz-peek | mz-in
+  await mzWait(650);
+  if (act) { el.classList.add(act); }
+  if (msg) mzSay(msg);
+  await mzWait(ms || 2600);
+  mzHide(); Mz.busy = false; return true;
+}
+function mzHide() { if (!Mz.el) return; Mz.el.classList.remove('mz-peek', 'mz-in', 'hop', 'dance', 'wave', 'look', 'talk'); }
+let mzBubT;
+function mzSay(msg) {
+  const el = mzEnsure(); const b = el.querySelector('.mz-bub');
+  b.textContent = msg; el.classList.add('talk');
+  clearTimeout(mzBubT); mzBubT = setTimeout(() => el.classList.remove('talk'), 3600);
+}
+function mzLines() {
+  const other = partner(); const v = L.owes(ledger(), other, me());
+  const n = billsArr().filter((b) => (b.date || '').slice(0, 7) === today().slice(0, 7)).length;
+  const o = pname(other);
+  const a = [];
+  if (Math.abs(v) < 1) a.push('Ihr seid quitt. Läuft bei euch! 🎉', 'Alles ausgeglichen, ich kann entspannen.');
+  else if (v > 0) a.push(o + ' schuldet dir ' + fmt(v) + '. Ich behalte das im Auge 👀');
+  else a.push('Du schuldest ' + o + ' ' + fmt(-v) + '. Kein Stress, ich erinnere dich nur 😇');
+  a.push(n ? 'Diesen Monat schon ' + n + (n === 1 ? ' Beleg' : ' Belege') + '. Fleißig!' : 'Diesen Monat noch kein Beleg. Ich warte …');
+  a.push('Psst … Kassenbons sind mein Lieblingsessen.', 'Ich bin Cent. Klein, aber wertvoll.', 'Neuen Bon? Einfach auf „+“ tippen!');
+  return a;
+}
+function mzTap() {
+  const el = mzEnsure();
+  el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+  const l = mzLines(); mzSay(l[Math.floor(Math.random() * l.length)]);
+}
+function mzSchedule() {
+  clearTimeout(Mz.timer);
+  if (!S.mascot) return;
+  Mz.timer = setTimeout(async () => {
+    const r = Math.random();
+    if (r < 0.55) await mzShow('peek', 'look', null, 2800);
+    else await mzShow('in', r < 0.8 ? 'look' : 'hop', null, 3000);
+    mzSchedule();
+  }, 40000 + Math.random() * 80000);
+}
+// Ereignisse prüfen (nach jedem Rendern)
+function mzCheck() {
+  if (IS_ART) return;
+  const ids = Object.keys(S.bills).filter((id) => !S.bills[id].deleted);
+  const bal = L.owes(ledger(), partner(), me());
+  if (!Mz.ready) {
+    if (S.sync !== 'local' && !S.cloudReady) return; // auf ersten Cloud-Stand warten
+    Mz.ready = true;
+    const seen = new Set(LS.get('mzSeen', null) || ids);
+    const fresh = ids.filter((id) => !seen.has(id) && S.bills[id].createdBy && S.bills[id].createdBy !== me());
+    Mz.seen = new Set(ids); Mz.lastBal = bal; LS.set('mzSeen', ids);
+    const last = LS.get('mzLast', 0); LS.set('mzLast', Date.now());
+    setTimeout(() => {
+      if (fresh.length) {
+        const who = pname(S.bills[fresh[0]].createdBy);
+        mzShow('in', 'hop', fresh.length === 1 ? who + ' hat einen Beleg hinzugefügt: ' + (S.bills[fresh[0]].title || 'ohne Titel') + ' 🧾' : who + ' hat ' + fresh.length + ' neue Belege hinzugefügt 🧾', 4200);
+      } else if (last && Date.now() - last > 3 * 864e5) mzShow('in', 'wave', 'Hallo ' + pname(me()) + '! Schön, dass du wieder da bist 👋', 3800);
+      else if (Math.random() < 0.35) mzShow('peek', 'look', null, 2600);
+    }, 1800);
+    mzSchedule();
+    return;
+  }
+  const added = ids.filter((id) => !Mz.seen.has(id));
+  if (added.length) {
+    added.forEach((id) => Mz.seen.add(id)); LS.set('mzSeen', [...Mz.seen]);
+    const b = S.bills[added[0]];
+    if (b.createdBy && b.createdBy !== me()) mzShow('in', 'hop', pname(b.createdBy) + ' hat gerade einen Beleg hinzugefügt: ' + (b.title || 'ohne Titel') + ' 🧾', 4200);
+    else mzShow('in', 'hop', ['Notiert! 📝', 'Lecker, ein neuer Bon!', 'Gespeichert, gut gemacht!'][Math.floor(Math.random() * 3)], 2600);
+  } else if (Mz.lastBal != null && Math.abs(Mz.lastBal) >= 1 && Math.abs(bal) < 1) {
+    mzShow('in', 'dance', 'Ihr seid quitt! 🎉', 3800);
+  }
+  Mz.lastBal = bal;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { mzHide(); clearTimeout(Mz.timer); LS.set('mzLast', Date.now()); } else if (Mz.ready) mzSchedule(); });
+
 const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
 }

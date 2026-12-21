@@ -1,5 +1,5 @@
 /* Teilen – Offline-Cache */
-const V = 'teilen-v11';
+const V = 'teilen-v12';
 const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'tess/tesseract.min.js', 'tess/worker.min.js', 'tess/tesseract-core-simd-lstm.wasm.js', 'tess/tesseract-core-lstm.wasm.js', 'tess/deu-traineddata-gz.b64.txt'];

@@ -191,6 +191,32 @@ details.adv[open] summary::after{content:" ⌄"}
 .colors button.on{border-color:var(--ink)}
 .help ol{padding-left:20px;margin:6px 0}.help li{margin:6px 0}
 .hide{display:none!important}
+.mz{position:fixed;bottom:calc(78px + var(--safeB));z-index:30;width:74px;pointer-events:none;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.mz.side-l{left:6px;transform:translateX(-130%)}.mz.side-r{right:6px;transform:translateX(130%)}
+.mz.side-l.mz-peek{transform:translateX(-52%) rotate(22deg)}.mz.side-r.mz-peek{transform:translateX(52%) rotate(-22deg)}
+.mz.mz-in{transform:none!important}
+.mz .mz-fig{display:block;width:74px;height:89px;min-height:0;pointer-events:auto;background:transparent!important;border:0;padding:0;box-shadow:none;border-radius:0;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.mz-fig svg{width:100%;height:100%;overflow:visible}
+.mz-eyes{transform-origin:40px 32px;animation:mzBlink 4.5s infinite}
+@keyframes mzBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.mz.look .mz-pup{animation:mzLook 2.4s ease-in-out}
+@keyframes mzLook{0%,100%{transform:none}30%,45%{transform:translateX(-3px)}65%,80%{transform:translateX(3px)}}
+.mz.side-r.mz-peek .mz-pup{transform:translateX(-3px)}.mz.side-l.mz-peek .mz-pup{transform:translateX(3px)}
+.mz.hop .mz-fig{animation:mzHop .55s ease-out 2}
+@keyframes mzHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px) scaleY(1.04)}80%{transform:translateY(0) scale(1.06,.94)}}
+.mz.dance .mz-fig{animation:mzDance .5s ease-in-out 6}
+@keyframes mzDance{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) translateY(-6px)}75%{transform:rotate(14deg) translateY(-6px)}}
+.mz.dance .mz-l,.mz.hop .mz-l{animation:mzKick .25s ease-in-out infinite alternate}
+.mz-l,.mz-r{transform-box:fill-box;transform-origin:50% 0}
+.mz.wave .mz-r{animation:mzWave .35s ease-in-out 6 alternate}.mz.wave .mz-fr{animation:mzWaveF .35s ease-in-out 6 alternate}
+.mz.wave .mz-fig{transform:rotate(-8deg)}
+@keyframes mzKick{to{transform:rotate(18deg)}}
+@keyframes mzWave{to{transform:rotate(-55deg)}}
+@keyframes mzWaveF{to{transform:translate(10px,-12px)}}
+.mz-bub{position:absolute;bottom:96px;width:max-content;max-width:min(240px,70vw);background:var(--s1);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px 13px;border-radius:16px;font-size:14px;font-weight:600;line-height:1.35;opacity:0;transform:translateY(6px) scale(.96);transition:.25s;pointer-events:none}
+.mz.side-l .mz-bub{left:8px;border-bottom-left-radius:4px}.mz.side-r .mz-bub{right:8px;border-bottom-right-radius:4px}
+.mz.talk .mz-bub{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.mz *{animation:none!important}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
