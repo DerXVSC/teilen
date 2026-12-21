@@ -136,6 +136,41 @@ async function pushLocal() {
 }
 
 const IS_ART = !!(window.claude && window.claude.use);
+const APP_VERSION = '1.1.0';
+let UPD = null; // neuere Version vom Server, falls vorhanden
+async function checkUpdate(manual) {
+  if (IS_ART) return false;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    UPD = j.v && j.v !== APP_VERSION ? j.v : null;
+  } catch (e) { if (manual) toast('Keine Verbindung – Update-Suche später nochmal versuchen.'); return false; }
+  showUpdateBar();
+  if (manual && !UPD) toast('Du hast die neueste Version (' + APP_VERSION + ').');
+  if (S.tab === 'more') render();
+  return !!UPD;
+}
+function showUpdateBar() {
+  let b = document.getElementById('updBar');
+  if (!UPD) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'updBar';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--s1);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);font-size:15px';
+    b.innerHTML = '<span style="flex:1">Update verfügbar (' + esc(UPD) + ')</span><button class="btn" style="flex:0 0 auto;min-height:40px;padding:0 14px">Jetzt laden</button>';
+    b.querySelector('button').onclick = doUpdate;
+    document.body.append(b);
+  }
+}
+async function doUpdate() {
+  toast('Update wird geladen …');
+  try {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter((k) => k !== 'teilen-share').map((k) => caches.delete(k)));
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update().catch(() => {});
+  } catch (e) {}
+  location.reload();
+}
 async function initCloud() { return IS_ART ? initArtifact() : initFirebase(); }
 async function initArtifact() {
   const c = window.claude;
@@ -401,7 +436,10 @@ function vMore() {
     '<button class="set" data-act="backup"><span>Backup speichern (JSON)</span><span class="v">›</span></button>' +
     '<button class="set" data-act="import"><span>Backup einspielen</span><span class="v">›</span></button></div>';
   h += '<div class="sec-h"><h2>Synchronisierung</h2></div><div class="card help">' + syncHelp() + '</div>';
-  h += '<p class="muted" style="font-size:13px;margin-top:24px">Teilen · Bon-Erkennung läuft komplett auf deinem Gerät (Tesseract OCR), kostenlos und ohne Upload.</p>';
+  if (!IS_ART) h += '<div class="sec-h"><h2>App</h2></div><div class="card">' +
+    (UPD ? '<button class="set" data-act="doupdate"><span>Update auf Version ' + esc(UPD) + ' laden</span><span class="v">›</span></button>' : '') +
+    '<button class="set" data-act="checkupdate"><span>Nach Updates suchen</span><span class="v">Version ' + APP_VERSION + '</span></button></div>';
+  h += '<p class="muted" style="font-size:13px;margin-top:24px">Teilo · Bon-Erkennung läuft komplett auf deinem Gerät (Tesseract OCR), kostenlos und ohne Upload.</p>';
   return h;
 }
 function syncHelp() {
@@ -1060,6 +1098,8 @@ document.addEventListener('click', async (e) => {
     case 'export': openExport(); break;
     case 'fbsave': { const cfg = parseConfig(($('#fbCfg') || {}).value); if (!cfg) { toast('Konfiguration nicht erkannt – bitte den ganzen Block mit apiKey, projectId und appId einfügen.'); break; } FB.cfg = cfg; LS.set('fbcfg', cfg); if (!FB.house) { FB.house = randCode(); LS.set('house', FB.house); } render(); initFirebase(); break; }
     case 'invite': copyText(inviteLink(), 'Einladungslink kopiert – jetzt an Juliette schicken'); break;
+    case 'checkupdate': checkUpdate(true); break;
+    case 'doupdate': doUpdate(); break;
     case 'fbreset': try { localStorage.removeItem('teilen.fbcfg'); localStorage.removeItem('teilen.house'); } catch (e) {} location.reload(); break;
     case 'copysum': copyText(summaryText(), 'Übersicht kopiert'); break;
     case 'backup': { const ok = await saveFile('teilen-backup-' + today() + '.json', backupJSON(), 'application/json'); if (!ok) copyText(backupJSON(), 'Backup in die Zwischenablage kopiert'); break; }
@@ -1139,6 +1179,7 @@ function start(data) {
     (async () => { try { const c = await caches.open('teilen-share'); const r = await c.match('shared-bon'); if (r) { const b = await r.blob(); await c.delete('shared-bon'); scanFile(new File([b], decodeURIComponent(r.headers.get('x-name') || 'bon'), { type: b.type })); } } catch (e) { console.warn(e); } })();
   }
   if (!IS_ART && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!IS_ART) { setTimeout(() => checkUpdate(false), 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); }); }
   // Tesseract im Hintergrund vorwärmen, wenn Leerlauf
   const warm = () => getWorker().catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(warm, 4000)); else setTimeout(warm, 6000);

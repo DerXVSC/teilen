@@ -1,5 +1,5 @@
 /* Teilen – Offline-Cache */
-const V = 'teilen-v3';
+const V = 'teilen-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'tess/tesseract.min.js', 'tess/worker.min.js', 'tess/tesseract-core-simd-lstm.wasm.js', 'tess/tesseract-core-lstm.wasm.js', 'tess/deu-traineddata-gz.b64.txt'];
@@ -22,6 +22,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const own = u.origin === location.origin;
   const sdk = u.hostname === 'www.gstatic.com' || u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
+  if (own && u.pathname.endsWith('/version.json')) return; // immer frisch vom Server
   if (!own && !sdk) return; // Firestore-Verkehr nicht anfassen
   e.respondWith(caches.open(V).then(async (c) => {
     const hit = await c.match(e.request, { ignoreSearch: own && e.request.mode === 'navigate' });
